@@ -1,0 +1,313 @@
+<Tentu, saya telah memperbarui bagian Fungsi Cetak PDF dalam kode keseluruhan untuk menyertakan kolom tanda tangan Kepala Madrasah di sebelah kanan dan Admin di sebelah kiri agar laporan terlihat lebih resmi dan sesuai standar administrasi sekolah.
+
+Berikut adalah kode lengkapnya:
+
+HTML
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SI-WAJA MAN 2 | Dashboard Evidence ZI</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/lucide@0.263.0/dist/umd/lucide.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    <style>
+        .gradient-bg { background: linear-gradient(135deg, #0f172a 0%, #0d7377 100%); min-height: 100vh; }
+        .glass { background: rgba(255, 255, 255, 0.95); backdrop-filter: blur(10px); border-radius: 1.5rem; }
+        .modal { display: none; position: fixed; inset: 0; z-index: 100; background: rgba(0,0,0,0.6); align-items: center; justify-content: center; backdrop-filter: blur(4px); }
+        .modal.active { display: flex; }
+        .stat-card { transition: all 0.3s ease; border-bottom-width: 8px; }
+    </style>
+</head>
+<body class="gradient-bg font-sans p-4 text-slate-900">
+
+    <div class="max-w-6xl mx-auto flex items-center justify-between mb-8 bg-white/10 p-5 rounded-3xl border border-white/20 shadow-2xl">
+        <div class="flex items-center gap-4">
+            <div class="w-16 h-16 bg-white p-1 rounded-2xl shadow-xl">
+                <img src="https://iili.io/qVVuDN9.png" alt="Logo" class="w-full h-full object-contain">
+            </div>
+            <div>
+                <h1 class="text-white text-3xl font-black tracking-tighter">SI-WAJA</h1>
+                <p class="text-teal-300 text-[10px] font-bold uppercase tracking-[0.2em]">MAN 2 KOTA BANJARMASIN</p>
+            </div>
+        </div>
+        <div class="text-right text-white hidden md:block">
+            <p id="tgl-skrg" class="font-bold text-sm uppercase tracking-widest"></p>
+            <p class="text-white/50 text-[10px] font-medium uppercase tracking-tighter">Monitoring Evidence ZI</p>
+        </div>
+    </div>
+
+    <div class="max-w-6xl mx-auto grid grid-cols-2 md:grid-cols-4 gap-5 mb-8 text-center text-slate-800">
+        <div class="stat-card bg-white p-6 rounded-[2rem] shadow-xl border-green-500">
+            <p class="text-gray-400 text-[10px] font-black uppercase mb-1">Total Hadir</p>
+            <p id="stat-hadir" class="text-5xl font-black text-green-600">0</p>
+        </div>
+        <div class="stat-card bg-white p-6 rounded-[2rem] shadow-xl border-yellow-500">
+            <p class="text-gray-400 text-[10px] font-black uppercase mb-1">Terlambat</p>
+            <p id="stat-terlambat" class="text-5xl font-black text-yellow-600">0</p>
+        </div>
+        <div class="stat-card bg-white p-6 rounded-[2rem] shadow-xl border-blue-500">
+            <p class="text-gray-400 text-[10px] font-black uppercase mb-1">Izin / Sakit</p>
+            <p id="stat-izin" class="text-5xl font-black text-blue-600">0</p>
+        </div>
+        <div class="stat-card bg-white p-6 rounded-[2rem] shadow-xl border-red-500">
+            <p class="text-gray-400 text-[10px] font-black uppercase mb-1">Absen</p>
+            <p id="stat-absen" class="text-5xl font-black text-red-600">0</p>
+        </div>
+    </div>
+
+    <div class="max-w-6xl mx-auto flex flex-wrap gap-4 mb-6 bg-white/5 p-4 rounded-3xl items-center border border-white/10">
+        <button onclick="bukaModal()" class="bg-teal-500 hover:bg-teal-600 text-white px-8 py-4 rounded-2xl font-black text-xs uppercase shadow-lg active:scale-95 transition-all flex items-center gap-2">
+            <i data-lucide="plus-circle" class="w-4 h-4"></i> Input Presensi
+        </button>
+        <select id="selectCetak" onchange="unduhPDF(this.value)" class="bg-white px-5 py-4 rounded-2xl font-bold text-xs text-teal-700 outline-none shadow-md">
+            <option value="">📄 CETAK LAPORAN</option>
+            <option value="semua">Semua Laporan</option>
+            <option value="hadir">Daftar Hadir</option>
+            <option value="terlambat">Daftar Terlambat</option>
+            <option value="izin">Daftar Izin</option>
+            <option value="absen">Daftar Absen</option>
+        </select>
+        <input type="text" id="cari" onkeyup="filterTabel()" placeholder="Cari nama personel..." class="flex-1 p-4 rounded-2xl outline-none shadow-inner bg-white text-sm font-medium">
+    </div>
+
+    <div class="max-w-6xl mx-auto glass shadow-2xl overflow-hidden bg-white/90">
+        <div class="overflow-x-auto">
+            <table class="w-full text-left">
+                <thead class="bg-gray-100 border-b">
+                    <tr>
+                        <th class="p-6 text-[10px] font-black uppercase text-gray-400">Nama & Tugas</th>
+                        <th class="p-6 text-[10px] font-black uppercase text-gray-400 text-center">Status</th>
+                        <th class="p-6 text-[10px] font-black uppercase text-gray-400 text-center">Aksi & WA</th>
+                    </tr>
+                </thead>
+                <tbody id="tabel-body" class="divide-y divide-gray-100">
+                    <tr><td colspan="3" class="p-10 text-center animate-pulse text-gray-400 font-bold uppercase text-xs">Menghubungkan Database Cloud...</td></tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div id="modalForm" class="modal p-4">
+        <div class="bg-white w-full max-w-xl rounded-[3rem] p-10 shadow-2xl relative border-4 border-teal-500/10">
+            <div class="flex justify-between items-center mb-6">
+                <h2 class="text-2xl font-black text-slate-800 uppercase">Input Data Presensi</h2>
+                <button onclick="tutupModal()" class="text-gray-300 hover:text-red-500"><i data-lucide="x-circle" class="w-8 h-8"></i></button>
+            </div>
+            <form id="formAbsen" class="space-y-4">
+                <input type="hidden" id="f-id">
+                <input type="text" id="f-nama" required placeholder="Nama Lengkap" class="w-full p-4 bg-gray-50 rounded-2xl border outline-none font-bold">
+                <div class="grid grid-cols-2 gap-4">
+                    <input type="text" id="f-mapel" placeholder="Tugas / Mapel" class="w-full p-4 bg-gray-50 rounded-2xl border outline-none">
+                    <input type="text" id="f-kelas" placeholder="Kelas / Ruang" class="w-full p-4 bg-gray-50 rounded-2xl border outline-none">
+                </div>
+                <div class="grid grid-cols-2 gap-4">
+                    <input type="date" id="f-tgl" class="w-full p-4 bg-gray-50 rounded-2xl text-xs border outline-none">
+                    <input type="text" id="f-wa" placeholder="WhatsApp (628...)" class="w-full p-4 bg-gray-50 rounded-2xl text-xs border outline-none">
+                </div>
+                <select id="f-status" class="w-full p-4 bg-gray-100 rounded-2xl font-black text-teal-700 outline-none">
+                    <option value="hadir">✅ HADIR</option>
+                    <option value="terlambat">⏰ TERLAMBAT</option>
+                    <option value="izin">📝 IZIN / SAKIT</option>
+                    <option value="absen">❌ ABSEN</option>
+                </select>
+                <button type="submit" id="btnSimpan" class="w-full py-5 bg-teal-500 text-white rounded-[2rem] font-black shadow-xl hover:bg-teal-600 transition-all">SIMPAN KE GOOGLE SHEETS</button>
+            </form>
+        </div>
+    </div>
+
+    <script>
+        const scriptURL = 'https://script.google.com/macros/s/AKfycbx-Zv3JppX4XcZsXx4U3CCmTkSYcb1EIDNw-yXIhd3S9W5ryiTkRY2kJR9Nh54nAOEofg/exec';
+        let dataAbsen = [];
+
+        async function muatData() {
+            try {
+                const res = await fetch(scriptURL);
+                dataAbsen = await res.json();
+                tampilkanTabel();
+                updateStats(); 
+            } catch (e) { console.error("Database Error"); }
+        }
+
+        function updateStats() {
+            let h=0, t=0, i=0, a=0;
+            dataAbsen.forEach(item => {
+                const s = (item.status || "").toLowerCase().trim();
+                if (s === 'hadir') h++;
+                else if (s === 'terlambat') t++;
+                else if (s === 'izin' || s === 'sakit') i++;
+                else if (s === 'absen') a++;
+            });
+            document.getElementById('stat-hadir').innerText = h;
+            document.getElementById('stat-terlambat').innerText = t;
+            document.getElementById('stat-izin').innerText = i;
+            document.getElementById('stat-absen').innerText = a;
+        }
+
+        function tampilkanTabel() {
+            const body = document.getElementById('tabel-body');
+            body.innerHTML = '';
+            dataAbsen.slice().reverse().forEach(item => {
+                const st = (item.status || "").toLowerCase();
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td class="p-6 font-bold text-slate-700">
+                        ${item.teacher_name || '-'}<br>
+                        <span class="text-[10px] text-gray-400 font-normal uppercase tracking-wider">${item.subject || '-'} (${item.class_name || '-'})</span>
+                    </td>
+                    <td class="p-6 text-center">${getStatusLabel(st)}</td>
+                    <td class="p-6 text-center flex items-center justify-center gap-2">
+                        ${st === 'terlambat' || st === 'absen' ? `<button onclick="waKirim('${item.phone_number}', '${item.teacher_name}', '${st}')" class="bg-yellow-500 text-white p-2 rounded-lg shadow-lg hover:scale-110 transition-all"><i data-lucide="message-circle" class="w-4 h-4"></i></button>` : ''}
+                        <button onclick="editData('${item.__backendId}')" class="bg-teal-50 text-teal-600 px-3 py-1.5 rounded-lg font-black text-[10px] hover:bg-teal-600 hover:text-white">EDIT</button>
+                        <button onclick="hapusData('${item.__backendId}')" class="bg-red-50 text-red-500 p-2 rounded-lg hover:bg-red-500 hover:text-white transition-all"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
+                    </td>
+                `;
+                body.appendChild(tr);
+            });
+            lucide.createIcons();
+        }
+
+        function waKirim(nomor, nama, status) {
+            if(!nomor || nomor === '-') return alert("Nomor WA tidak valid!");
+            let msg = `Assalamu'alaikum Wr. Wb. Yth. Bapak/Ibu *${nama}*, kami menginformasikan bahwa Bapak/Ibu tercatat *${status.toUpperCase()}* hari ini di SI-WAJA MAN 2. Mohon kerjasamanya.`;
+            window.open(`https://api.whatsapp.com/send?phone=${nomor}&text=${encodeURIComponent(msg)}`, '_blank');
+        }
+
+        async function hapusData(id) {
+            if (!confirm("Hapus data ini selamanya?")) return;
+            try {
+                const payload = { action: 'delete', id: id };
+                await fetch(scriptURL, { method: 'POST', body: JSON.stringify(payload) });
+                await muatData();
+            } catch (err) { alert("Gagal menghapus!"); }
+        }
+
+        function bukaModal() {
+            document.getElementById('formAbsen').reset();
+            document.getElementById('f-id').value = '';
+            document.getElementById('f-tgl').value = new Date().toISOString().split('T')[0];
+            document.getElementById('modalForm').classList.add('active');
+        }
+        function tutupModal() { document.getElementById('modalForm').classList.remove('active'); }
+
+        document.getElementById('formAbsen').onsubmit = async (e) => {
+            e.preventDefault();
+            const btn = document.getElementById('btnSimpan');
+            btn.innerText = "PROSES..."; btn.disabled = true;
+            const payload = {
+                action: document.getElementById('f-id').value ? 'update' : 'insert',
+                id: document.getElementById('f-id').value,
+                teacher_name: document.getElementById('f-nama').value,
+                subject: document.getElementById('f-mapel').value,
+                class_name: document.getElementById('f-kelas').value,
+                date: document.getElementById('f-tgl').value,
+                status: document.getElementById('f-status').value,
+                phone_number: document.getElementById('f-wa').value
+            };
+            try {
+                await fetch(scriptURL, { method: 'POST', body: JSON.stringify(payload) });
+                tutupModal(); await muatData();
+            } catch (err) { alert("Error database!"); }
+            finally { btn.innerText = "SIMPAN KE GOOGLE SHEETS"; btn.disabled = false; }
+        };
+
+        function editData(id) {
+            const item = dataAbsen.find(i => i.__backendId === id);
+            if(!item) return;
+            document.getElementById('f-id').value = id;
+            document.getElementById('f-nama').value = item.teacher_name;
+            document.getElementById('f-mapel').value = item.subject;
+            document.getElementById('f-kelas').value = item.class_name;
+            document.getElementById('f-tgl').value = String(item.date).split('T')[0];
+            document.getElementById('f-wa').value = item.phone_number || '';
+            document.getElementById('f-status').value = (item.status || "").toLowerCase();
+            document.getElementById('modalForm').classList.add('active');
+        }
+
+        // --- FUNGSI CETAK PDF DENGAN TANDA TANGAN KEPALA MADRASAH ---
+        function unduhPDF(tipe) {
+            if(!tipe) return;
+            const filterData = dataAbsen.filter(i => tipe === 'semua' ? true : (i.status || "").toLowerCase() === tipe);
+            if (filterData.length === 0) { alert("Data tidak ditemukan!"); return; }
+
+            const element = document.createElement('div');
+            element.style.padding = '40px';
+            element.style.fontFamily = 'Arial, sans-serif';
+            element.innerHTML = `
+                <div style="text-align: center; border-bottom: 3px solid #000; padding-bottom: 10px; margin-bottom: 20px;">
+                    <h2 style="margin: 0; text-transform: uppercase;">Laporan Monitoring Kehadiran (SI-WAJA)</h2>
+                    <h3 style="margin: 0;">MAN 2 KOTA BANJARMASIN</h3>
+                    <p style="margin: 5px 0; font-size: 10px;">Kategori: ${tipe.toUpperCase()} | Tanggal: ${new Date().toLocaleDateString('id-ID')}</p>
+                </div>
+                <table style="width: 100%; border-collapse: collapse;">
+                    <thead>
+                        <tr style="background-color: #f2f2f2;">
+                            <th style="border: 1px solid #000; padding: 8px; font-size: 11px;">NO</th>
+                            <th style="border: 1px solid #000; padding: 8px; font-size: 11px; text-align: left;">NAMA PERSONEL</th>
+                            <th style="border: 1px solid #000; padding: 8px; font-size: 11px; text-align: left;">MAPEL/TUGAS</th>
+                            <th style="border: 1px solid #000; padding: 8px; font-size: 11px;">STATUS</th>
+                            <th style="border: 1px solid #000; padding: 8px; font-size: 11px;">TANGGAL</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        ${filterData.map((i, idx) => `
+                            <tr>
+                                <td style="border: 1px solid #000; padding: 6px; text-align: center; font-size: 10px;">${idx+1}</td>
+                                <td style="border: 1px solid #000; padding: 6px; font-size: 10px; font-weight: bold;">${i.teacher_name}</td>
+                                <td style="border: 1px solid #000; padding: 6px; font-size: 10px;">${i.subject || '-'}</td>
+                                <td style="border: 1px solid #000; padding: 6px; text-align: center; font-size: 10px; text-transform: uppercase;">${i.status}</td>
+                                <td style="border: 1px solid #000; padding: 6px; text-align: center; font-size: 10px;">${String(i.date).split('T')[0]}</td>
+                            </tr>
+                        `).join('')}
+                    </tbody>
+                </table>
+                
+                <div style="margin-top: 40px; display: flex; justify-content: space-between; font-size: 11px;">
+                    <div style="text-align: center; width: 40%;">
+                        <p>Mengetahui,</p>
+                        <p style="margin-top: 0;"><b>Admin SI-WAJA</b></p>
+                        <br><br><br><br>
+                        <p style="margin-bottom: 0;">__________________________</p>
+                        <p style="margin-top: 0;">Tim Evidence ZI</p>
+                    </div>
+                    <div style="text-align: center; width: 45%;">
+                        <p>Banjarmasin, ${new Date().toLocaleDateString('id-ID', {day: 'numeric', month: 'long', year: 'numeric'})}</p>
+                        <p style="margin-top: 0;"><b>Kepala Madrasah,</b></p>
+                        <br><br><br><br>
+                        <p style="margin-bottom: 0;"><b><u>Dr. ABDUL HADI, M.PKim</u></b></p>
+                        <p style="margin-top: 2px;">NIP. 196908041996031004</p>
+                    </div>
+                </div>
+            `;
+            
+            const opt = { 
+                margin: 0.5, 
+                filename: `Laporan_SIWAJA_${tipe}.pdf`, 
+                html2canvas: { scale: 2 }, 
+                jsPDF: { unit: 'in', format: 'letter', orientation: 'portrait' } 
+            };
+            
+            html2pdf().set(opt).from(element).save().then(() => { 
+                document.getElementById('selectCetak').value = ""; 
+            });
+        }
+
+        function getStatusLabel(s) {
+            const c = { hadir: 'bg-green-100 text-green-700', terlambat: 'bg-yellow-100 text-yellow-700', izin: 'bg-blue-100 text-blue-700', absen: 'bg-red-100 text-red-700' };
+            return `<span class="px-3 py-1 rounded-lg text-[9px] font-black uppercase border ${c[s] || 'bg-gray-100'}">${s}</span>`;
+        }
+
+        function filterTabel() {
+            const val = document.getElementById('cari').value.toLowerCase();
+            document.querySelectorAll('#tabel-body tr').forEach(row => {
+                row.style.display = row.innerText.toLowerCase().includes(val) ? '' : 'none';
+            });
+        }
+
+        document.getElementById('tgl-skrg').innerText = new Date().toLocaleDateString('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
+        muatData();
+        lucide.createIcons();
+    </script>
+</body>
+</html>
